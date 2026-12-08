@@ -39,6 +39,8 @@ def ai_plan(s):
             return (None,)
         best, best_score = None, -1
         for ti, t in enumerate(other.field):
+            if t.protected:
+                continue
             t_destroyed, a_destroyed, def_lp, atk_lp, _ = preview_battle(m.atk, 'def' if t.face_down else t.pos, FACE_DOWN_GUESS if t.face_down else t.def_)
             if not t_destroyed or a_destroyed or atk_lp:
                 continue

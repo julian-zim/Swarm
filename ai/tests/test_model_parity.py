@@ -2,7 +2,7 @@
 Run: .venv/bin/python -m ai.tests.test_model_parity
 The browser plays games where the trained network (seat A) faces random legal moves (seat B); at each decision of the
 network it records the observation, the legal mask, the logits and the chosen index. numpy recomputes logits and choice
-from ai/model.json. Observation encoding itself is covered by test_parity.
+from ai/model.json and compares against the browser export in ai/model.js. Observation encoding is covered by test_parity.
 """
 import json
 import sys
@@ -14,7 +14,7 @@ from ..env import NumpyPolicy
 
 JS = r'''
 const G = Game, T = TrainedAI;
-T.load(MODEL);
+if (!T.loaded()) throw new Error('The browser model did not load.');
 const out = [];
 for (let g = 0; g < N; g++) {
   const rng = G.mulberry32(900 + g);
@@ -43,8 +43,9 @@ return JSON.stringify(out);
 
 
 def main():
-    model = json.load(open(P.ROOT / 'ai' / 'model.json'))
-    body = P.browser_sources() + f'const MODEL = {json.dumps(model)}; const N = 40;\n' + JS
+    model_dir = P.ROOT / 'ai'
+    model = json.loads((model_dir / 'model.json').read_text(encoding='utf-8'))
+    body = P.browser_sources() + (model_dir / 'model.js').read_text(encoding='utf-8') + '\nconst N = 40;\n' + JS
     recs = json.loads(P.run_in_browser(body))
     pol = NumpyPolicy({k: np.array(model[k]).reshape(model['obsSize'] if k == 'w1' else model['hidden'], -1) if k.startswith('w') else np.array(model[k]) for k in ('w1', 'b1', 'w2', 'b2', 'wp', 'bp')})
 

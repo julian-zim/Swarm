@@ -7,10 +7,10 @@ from pathlib import Path
 
 import numpy as np
 
-from .train import evaluate, wilson
+from .env import evaluate, wilson
 
 if __name__ == '__main__':
-    m = json.load(open(Path(__file__).resolve().parent / 'model.json'))
+    m = json.loads(Path(__file__).with_name('model.json').read_text(encoding='utf-8'))
     w = {k: np.array(m[k]).reshape(m['obsSize'] if k == 'w1' else m['hidden'], -1) if k.startswith('w') else np.array(m[k]) for k in ('w1', 'b1', 'w2', 'b2', 'wp', 'bp')}
     with ProcessPoolExecutor(12, mp_context=get_context('spawn')) as pool:
         for opp in ('heuristic', 'random'):

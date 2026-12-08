@@ -423,8 +423,6 @@ def legal_actions(s):
     nf = len(me.field)
     if s.phase == 'main':
         for h, c in enumerate(me.hand):
-            if h >= MAX_HAND_SLOTS:
-                break
             if c.type == 'trap':
                 if len(me.traps) < TRAP_ZONES:
                     out.append(('set', h))

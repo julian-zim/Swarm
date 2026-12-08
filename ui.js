@@ -89,7 +89,8 @@
         h += '<div class="card back">Set trap</div>';
       } else {
         const ready = G.trapReady(game, HUMAN, i);
-        const classes = ['card', 'trapcard', 'clickable'];
+        const classes = ['card', 'trapcard'];
+        if (myTurn() && game.phase === 'main') classes.push('clickable');
         if (ready) classes.push('ready');
         else classes.push('spent');
         if (sel && sel.t === 'trap' && sel.i === i) classes.push('sel');
@@ -105,7 +106,7 @@
     return p.hand
       .map((c, i) => {
         const classes = ['card', c.type === 'monster' ? 'monster' : 'trapcard'];
-        if (myTurn()) classes.push('clickable');
+        if (myTurn() && game.phase === 'main') classes.push('clickable');
         if (sel && sel.t === 'hand' && sel.i === i) classes.push('sel');
         const need = c.type === 'monster' ? G.tributesNeeded(c) : 0;
         const body =
@@ -124,6 +125,7 @@
     if (game.winner !== null) return '<span class="hint">Game over.</span>';
     if (busy || game.turn !== HUMAN) return '<span class="hint">CPU is playing…</span>';
     const p = human();
+    const legal = sel ? G.legalActions(game) : [];
     if (tributing) {
       h += `<span class="hint">Choose ${tributing.need} monster${tributing.need === 1 ? '' : 's'} of yours to tribute (${tributing.chosen.length}/${tributing.need}).</span><button data-act="cancel">Cancel</button>`;
     } else if (targeting) {
@@ -133,16 +135,27 @@
       if (c && c.type === 'monster') {
         const need = G.tributesNeeded(c);
         if (need) h += `<span class="hint">Needs ${need} tribute${need === 1 ? '' : 's'}.</span>`;
-        h += '<button data-act="summon-atk">Summon in ATK</button><button data-act="summon-def">Summon in DEF</button><button data-act="summon-set">Set face-down</button>';
+        const disabled = legal.some((act) => act.t === 'summon' && act.h === sel.i) ? '' : ' disabled';
+        h += `<button data-act="summon-atk"${disabled}>Summon in ATK</button><button data-act="summon-def"${disabled}>Summon in DEF</button><button data-act="summon-set"${disabled}>Set face-down</button>`;
+      } else if (c) {
+        const disabled = legal.some((act) => act.t === 'set' && act.h === sel.i) ? '' : ' disabled';
+        h += `<button data-act="set"${disabled}>Set trap face-down</button>`;
       }
-      else if (c) h += '<button data-act="set">Set trap face-down</button>';
       h += '<button data-act="cancel">Cancel</button>';
     } else if (sel && sel.t === 'field' && p.field[sel.i]) {
       const m = p.field[sel.i];
-      if (game.phase === 'battle' && m.pos === 'atk' && !m.faceDown) h += cpu().field.length ? '<button data-act="attack">Attack…</button>' : '<button data-act="direct">Attack directly</button>';
-      if (game.phase === 'main') {
-        if (m.faceDown) h += '<button data-act="flip-atk">Flip to ATK</button><button data-act="flip-def">Flip to DEF</button>';
-        else h += `<button data-act="switch">Switch to ${m.pos === 'atk' ? 'DEF' : 'ATK'}</button>`;
+      if (game.phase === 'battle') {
+        if (legal.some((act) => act.t === 'attack' && act.a === sel.i)) {
+          h += cpu().field.length ? '<button data-act="attack">Attack…</button>' : '<button data-act="direct">Attack directly</button>';
+        } else {
+          h += '<span class="hint">This monster cannot attack this turn.</span>';
+        }
+      } else if (m.faceDown) {
+        const disabled = legal.some((act) => act.t === 'flip' && act.f === sel.i) ? '' : ' disabled';
+        h += `<button data-act="flip-atk"${disabled}>Flip to ATK</button><button data-act="flip-def"${disabled}>Flip to DEF</button>`;
+      } else {
+        const disabled = legal.some((act) => act.t === 'switch' && act.f === sel.i) ? '' : ' disabled';
+        h += `<button data-act="switch"${disabled}>Switch to ${m.pos === 'atk' ? 'DEF' : 'ATK'}</button>`;
       }
       h += '<button data-act="cancel">Cancel</button>';
     } else if (sel && sel.t === 'trap' && p.traps[sel.i]) {
@@ -178,7 +191,7 @@
   }
 
   function modalHtml() {
-    if (game.winner !== null) {
+    if (game.winner !== null && !awaiting) {
       const won = game.winner === HUMAN;
       return `<div class="dialog"><h3>${won ? 'You win!' : 'You lose'}</h3><p>${game.log[game.log.length - 1]}</p>
         <div class="btns"><button class="primary" data-act="restart">Play again</button></div></div>`;
@@ -229,11 +242,6 @@
   }
 
   function awaitConfirm(from, next) {
-    if (game.winner !== null) {
-      busy = false;
-      render();
-      return;
-    }
     awaiting = { from, next };
     render();
   }
@@ -409,6 +417,12 @@
   });
 
   window.__game = () => game; // for debugging and automated checks
-  if (!(window.TrainedAI && TrainedAI.loaded())) $('opponent').querySelector('[value=trained]').disabled = true; // no model.js next to the page
+  if (!(window.TrainedAI && TrainedAI.loaded())) {
+    const selector = $('opponent');
+    const trained = selector.querySelector('[value=trained]');
+    trained.disabled = true;
+    trained.textContent = 'Trained CPU (unavailable)';
+    selector.value = 'simple';
+  }
   start();
 })();

@@ -4,6 +4,7 @@ The learner (seat `me`) decides one action at a time through the action space in
 (the heuristic CPU, an earlier checkpoint of the network, or random legal moves) happens inside reset()/step() until the
 learner has to decide again. Reward: +1 for a win, -1 for a loss, 0 for a draw (turn cap), given at the end of the game only.
 """
+import math
 import random
 
 import numpy as np
@@ -114,7 +115,7 @@ class Env:
         if act is not None:
             ok, _ = E.apply_action(s, act)
             assert ok, f'illegal learner action {act}'
-            self.decisions += 1
+        self.decisions += 1
         self._advance()
         if self.finished():
             return None, None, self.result(), True
@@ -126,10 +127,10 @@ def play_games(weights, opponent, seeds, seats, greedy=True):
     """Plays one game per (seed, seat) with the network as learner (greedy by default) against `opponent`
     ('heuristic', 'random'). Returns (wins, losses, draws)."""
     pol = NumpyPolicy(weights)
-    env = Env(seed=12345)
     wins = losses = draws = 0
     for seed, seat in zip(seeds, seats):
-        obs, mask = env.reset(opponent=opponent, seat=seat, seed=seed)
+        env = Env(seed=seed)
+        obs, mask = env.reset(opponent=opponent, seat=seat)
         while not env.finished():
             obs, mask, r, done = env.step(pol.choose(obs, mask, env.rng, greedy))
             if done:
@@ -139,3 +140,25 @@ def play_games(weights, opponent, seeds, seats, greedy=True):
         losses += r < 0
         draws += r == 0
     return wins, losses, draws
+
+
+def _eval_chunk(args):
+    weights, opponent, seeds, seats = args
+    return play_games(weights, opponent, seeds, seats)
+
+
+def evaluate(pool, weights, opponent, n_games, seed0, workers=12):
+    """Greedy network vs opponent over n_games with fixed seeds, half in each seat. Returns (wins, losses, draws)."""
+    seeds = [seed0 + i for i in range(n_games)]
+    seats = [i % 2 for i in range(n_games)]
+    chunks = [(weights, opponent, seeds[k::workers], seats[k::workers]) for k in range(workers)]
+    res = list(pool.map(_eval_chunk, chunks))
+    return tuple(int(sum(r[i] for r in res)) for i in range(3))
+
+
+def wilson(wins, n, z=1.96):
+    p = wins / n
+    d = 1 + z * z / n
+    c = (p + z * z / (2 * n)) / d
+    h = z * math.sqrt(p * (1 - p) / n + z * z / (4 * n * n)) / d
+    return c - h, c + h

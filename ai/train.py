@@ -1,4 +1,4 @@
-"""PPO with action masking and self-play. Run: .venv/bin/python -m ai.train --minutes 30 --name run1
+"""PPO with action masking and self-play. Run: .venv/bin/python -m ai.train --minutes 30 --name my-run
 
 Learner: tanh MLP 252 -> 256 -> 256 with a policy head (107 actions, illegal ones masked) and a value head.
 Opponents: the heuristic CPU (50% of games) and earlier checkpoints of the network (the rest). Both seats are trained.
@@ -18,7 +18,7 @@ import torch.nn as nn
 from torch.distributions import Categorical
 
 from . import space as S
-from .env import play_games
+from .env import evaluate, wilson
 from .vec import VecEnv
 
 RUNS = Path(__file__).resolve().parent / 'runs'
@@ -67,28 +67,6 @@ def compute_gae(rewards, values, dones, last_value, gamma, lam):
     return adv, adv + values
 
 
-def _eval_chunk(args):
-    weights, opponent, seeds, seats = args
-    return play_games(weights, opponent, seeds, seats)
-
-
-def evaluate(pool, weights, opponent, n_games, seed0, workers=12):
-    """Greedy network vs opponent over n_games with fixed seeds, half in each seat. Returns (wins, losses, draws)."""
-    seeds = [seed0 + i for i in range(n_games)]
-    seats = [i % 2 for i in range(n_games)]
-    chunks = [(weights, opponent, seeds[k::workers], seats[k::workers]) for k in range(workers)]
-    res = list(pool.map(_eval_chunk, chunks))
-    return tuple(int(sum(r[i] for r in res)) for i in range(3))
-
-
-def wilson(wins, n, z=1.96):
-    p = wins / n
-    d = 1 + z * z / n
-    c = (p + z * z / (2 * n)) / d
-    h = z * math.sqrt(p * (1 - p) / n + z * z / (4 * n * n)) / d
-    return c - h, c + h
-
-
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--minutes', type=float, default=30)
@@ -105,9 +83,14 @@ def main():
     ap.add_argument('--gamma', type=float, default=0.997)
     args = ap.parse_args()
 
+    if args.name in ('', '.', '..') or Path(args.name).name != args.name:
+        ap.error('--name must be a single run directory name')
     run = RUNS / args.name
-    run.mkdir(parents=True, exist_ok=True)
-    logf = open(run / 'log.jsonl', 'a')
+    try:
+        run.mkdir(parents=True)
+    except FileExistsError:
+        ap.error(f'{run} already exists. Choose a new --name to preserve that run.')
+    logf = open(run / 'log.jsonl', 'x', encoding='utf-8')
     torch.manual_seed(args.seed)
     np.random.seed(args.seed)
 
@@ -135,10 +118,10 @@ def main():
 
     def log(rec):
         rec['t'] = round(time.time() - t0, 1)
-        logf.write(json.dumps(rec) + '\n')
+        logf.write(json.dumps(rec, allow_nan=False) + '\n')
         logf.flush()
 
-    def do_eval(final=False):
+    def do_eval():
         w = net.weights()
         wins, losses, draws = evaluate(eval_pool, w, 'heuristic', args.eval_games, 7_000_000)
         lo, hi = wilson(wins, args.eval_games)
@@ -179,7 +162,7 @@ def main():
 
         flat = lambda x: torch.from_numpy(x.reshape(T * N, *x.shape[2:])).to(dev)
         f_obs, f_mask, f_act, f_logp, f_adv, f_ret = flat(b_obs), flat(b_mask), flat(b_act), flat(b_logp), flat(adv.astype(np.float32)), flat(ret.astype(np.float32))
-        f_adv = (f_adv - f_adv.mean()) / (f_adv.std() + 1e-8)
+        f_adv = (f_adv - f_adv.mean()) / (f_adv.std(unbiased=False) + 1e-8)
         stats = []
         for _ in range(4):
             perm = torch.randperm(T * N, device=dev)
@@ -205,14 +188,15 @@ def main():
             vec.add_opponent(net.weights())
 
         if updates % 10 == 0:
-            m = lambda xs: float(np.mean(xs)) if xs else float('nan')
+            m = lambda xs: float(np.mean(xs)) if xs else None
             s = np.mean(stats, axis=0)
             wr_h = m([r > 0 for r in episodes['heuristic']])
             wr_n = m([r > 0 for r in episodes['net']])
             rec = {'updates': updates, 'steps': env_steps, 'train_win_vs_heuristic': wr_h, 'train_win_vs_selfplay': wr_n, 'pg': float(s[0]), 'vl': float(s[1]), 'entropy': float(s[2]), 'lr': opt.param_groups[0]['lr']}
             log(rec)
             if updates % 50 == 0:
-                print(f'[{time.time() - t0:6.0f}s] update {updates:5d} steps {env_steps / 1e6:5.2f}M  train win vs heuristic {wr_h:.2f} vs self-play {wr_n:.2f}  entropy {s[2]:.2f}', flush=True)
+                heuristic_rate, self_play_rate = ('n/a' if r is None else f'{r:.2f}' for r in (wr_h, wr_n))
+                print(f'[{time.time() - t0:6.0f}s] update {updates:5d} steps {env_steps / 1e6:5.2f}M  train win vs heuristic {heuristic_rate} vs self-play {self_play_rate}  entropy {s[2]:.2f}', flush=True)
 
         if time.time() - last_eval >= args.eval_every:
             score = do_eval()
@@ -222,7 +206,7 @@ def main():
                 torch.save({'state_dict': net.state_dict(), 'updates': updates, 'eval_vs_heuristic': score}, run / 'best.pt')
             torch.save({'state_dict': net.state_dict(), 'updates': updates}, run / 'last.pt')
 
-    score = do_eval(final=True)
+    score = do_eval()
     if score > best[0]:
         best = (score, updates)
         torch.save({'state_dict': net.state_dict(), 'updates': updates, 'eval_vs_heuristic': score}, run / 'best.pt')

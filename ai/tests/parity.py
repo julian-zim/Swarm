@@ -1,7 +1,9 @@
 """Helpers for the parity tests: run game.js in headless Firefox and replay its recorded games in the Python port."""
 import json
 import os
+from contextlib import contextmanager
 from pathlib import Path
+from shutil import which
 
 import numpy as np
 
@@ -10,25 +12,35 @@ from .. import heuristic as H
 from .. import space as S
 
 ROOT = Path(__file__).resolve().parents[2]
-FIREFOX = os.environ.get('FIREFOX_BIN', '/snap/firefox/current/usr/lib/firefox/firefox')
-GECKODRIVER = os.environ.get('GECKODRIVER', '/snap/bin/geckodriver')
+SNAP_FIREFOX = Path('/snap/firefox/current/usr/lib/firefox/firefox')
+FIREFOX = os.environ.get('FIREFOX_BIN') or (str(SNAP_FIREFOX) if SNAP_FIREFOX.is_file() else which('firefox'))
+GECKODRIVER = os.environ.get('GECKODRIVER') or which('geckodriver')
 
 
-def run_in_browser(script_body, timeout=600):
-    """Runs JavaScript (a function body that returns a string) in headless Firefox and returns the string."""
+@contextmanager
+def firefox_session(timeout=600):
+    """Yields a headless Firefox driver and closes it even when a check fails."""
     from selenium import webdriver
     from selenium.webdriver.firefox.options import Options
     from selenium.webdriver.firefox.service import Service
 
     o = Options()
     o.add_argument('-headless')
+    if not FIREFOX or not GECKODRIVER:
+        raise RuntimeError('Install Firefox and geckodriver, or set FIREFOX_BIN and GECKODRIVER to their paths.')
     o.binary_location = FIREFOX
     d = webdriver.Firefox(options=o, service=Service(GECKODRIVER))
     try:
         d.set_script_timeout(timeout)
-        return d.execute_script(script_body)
+        yield d
     finally:
         d.quit()
+
+
+def run_in_browser(script_body, timeout=600):
+    """Runs JavaScript in headless Firefox and returns its result."""
+    with firefox_session(timeout) as d:
+        return d.execute_script(script_body)
 
 
 def browser_sources():
@@ -93,13 +105,15 @@ def replay_wrapper_game(game):
         if E.act_key(act) != E.act_key(E.act_from_json(rec['act'])):
             return f'{where}: action differs: python {act} vs js {rec["act"]}'
         ok, _ = E.apply_action(s, act)
-        if ok != rec['ok']:
-            return f'{where}: action accepted by python={ok}, by js={rec["ok"]} ({act})'
+        if not ok or not rec['ok']:
+            return f'{where}: action accepted by Python={ok}, by JS={rec["ok"]} ({act})'
         d = first_diff(E.snapshot(s), rec['snap'])
         if d:
             return f'{where} after {act}: state differs at {d}'
     if s.winner != game['winner']:
         return f'winner {s.winner} != {game["winner"]}'
+    if s.winner is None:
+        return 'game never reached a winner'
     return None
 
 
@@ -111,13 +125,15 @@ def replay_heuristic_game(game):
         if E.act_key(act) != E.act_key(E.act_from_json(rec['act'])):
             return f'{where}: heuristic decision differs: python {act} vs js {rec["act"]}'
         ok, _ = E.apply_action(s, act)
-        if ok != rec['ok']:
-            return f'{where}: action accepted by python={ok}, by js={rec["ok"]} ({act})'
+        if not ok or not rec['ok']:
+            return f'{where}: action accepted by Python={ok}, by JS={rec["ok"]} ({act})'
         d = first_diff(E.snapshot(s), rec['snap'])
         if d:
             return f'{where} after {act}: state differs at {d}'
     if s.winner != game['winner']:
         return f'winner {s.winner} != {game["winner"]}'
+    if s.winner is None:
+        return 'game never reached a winner'
     return None
 
 

@@ -98,10 +98,20 @@ main { display: flex; gap: 16px; padding: 12px 16px; align-items: flex-start; }
   #board, #logPanel { width: 100%; max-width: none; }
   #logPanel { position: static; }
   #log { height: 140px; }
-  .card { min-height: 92px; padding: 3px; }
+  .field { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+  .card { min-height: 92px; padding: 3px; overflow-wrap: anywhere; }
   .card .art { font-size: 22px; }
   .card .nm { font-size: 10px; }
   .card .stats { font-size: 10px; flex-direction: column; align-items: center; }
   .traps { width: 100%; }
   .hand .card { width: 86px; }
+}
+
+@media (max-width: 460px) {
+  header { flex-wrap: wrap; gap: 8px; }
+  #turnInfo { flex-basis: 100%; order: 1; }
+  .info { gap: 8px; padding: 6px 8px; }
+  .info .name { min-width: 0; }
+  .info .meta { white-space: normal; }
+  .info .confirm { padding: 6px 12px; }
 }

@@ -92,6 +92,8 @@ def encode_obs(s, me, sel):
 
 def index_of(act):
     t = act[0]
+    if t in ('summon', 'set') and act[1] >= HAND:
+        return None
     if t == 'summon':
         return SUMMON + act[1] * 3 + MODES.index(act[2])
     if t == 'set':
@@ -120,7 +122,9 @@ def mask_for(s, sel):
                 mask[TRIBUTE + f] = True
         return mask
     for act in legal_actions(s):
-        mask[index_of(act)] = True
+        idx = index_of(act)
+        if idx is not None:
+            mask[idx] = True
     return mask
 
 

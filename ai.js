@@ -106,6 +106,7 @@
   }
 
   function indexOf(act) {
+    if ((act.t === 'summon' || act.t === 'set') && act.h >= HAND) return null;
     switch (act.t) {
       case 'summon': return SUMMON + act.h * 3 + MODES.indexOf(act.mode);
       case 'set': return SET + act.h;
@@ -127,7 +128,10 @@
       for (let f = 0; f < me.field.length; f++) if (!sel.chosen.includes(f)) mask[TRIBUTE + f] = 1;
       return mask;
     }
-    for (const act of G.legalActions(state)) mask[indexOf(act)] = 1;
+    for (const act of G.legalActions(state)) {
+      const idx = indexOf(act);
+      if (idx !== null) mask[idx] = 1;
+    }
     return mask;
   }
 
@@ -167,7 +171,20 @@
 
   // m: { obsSize, nActions, hidden, w1, b1, w2, b2, wp, bp, wv, bv } with weights as flat row-major [in][out] arrays.
   function load(m) {
-    if (m.obsSize !== OBS_SIZE || m.nActions !== N_ACTIONS) throw new Error('The model does not match this version of the game.');
+    if (!m || m.obsSize !== OBS_SIZE || m.nActions !== N_ACTIONS || !Number.isInteger(m.hidden) || m.hidden <= 0) {
+      throw new Error('The model does not match this version of the game.');
+    }
+    const { hidden } = m;
+    const sizes = {
+      w1: OBS_SIZE * hidden, b1: hidden, w2: hidden * hidden, b2: hidden,
+      wp: hidden * N_ACTIONS, bp: N_ACTIONS, wv: hidden, bv: 1,
+    };
+    for (const [name, size] of Object.entries(sizes)) {
+      const weights = m[name];
+      if (!Array.isArray(weights) || weights.length !== size || !weights.every(Number.isFinite)) {
+        throw new Error(`Invalid model weights: ${name}.`);
+      }
+    }
     model = m;
   }
 

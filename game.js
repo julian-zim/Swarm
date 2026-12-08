@@ -410,7 +410,7 @@
   //   { t: 'summon', h, mode, tr } { t: 'set', h } { t: 'switch', f } { t: 'flip', f, pos } { t: 'extra', i }
   //   { t: 'battle' } { t: 'attack', a, d } (d null = direct attack) { t: 'respond', i } (i null = no trap) { t: 'end' }
   // h hand index, f field index, i trap index, a attacker index, d target index, tr tribute field indices.
-  const MAX_HAND_SLOTS = 12; // legalActions only offers hand cards in the first 12 slots
+  const MAX_HAND_SLOTS = 12; // The trained model has a fixed number of hand slots.
 
   function applyAction(state, act) {
     switch (act.t) {
@@ -458,7 +458,6 @@
     const out = [];
     if (state.phase === 'main') {
       me.hand.forEach((c, h) => {
-        if (h >= MAX_HAND_SLOTS) return;
         if (c.type === 'trap') {
           if (me.traps.length < CONFIG.trapZones) out.push({ t: 'set', h });
         } else if (state.summonsLeft > 0) {
@@ -541,6 +540,7 @@
       let best = null;
       let bestScore = -1;
       other.field.forEach((t, ti) => {
+        if (t.protected) return;
         const r = previewBattle(m, t.faceDown ? { pos: 'def', def: FACE_DOWN_GUESS } : t);
         if (!r.tDestroyed || r.aDestroyed || r.atkLp) return;
         if (r.defLp + 1 > bestScore) {

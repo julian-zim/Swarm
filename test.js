@@ -1,5 +1,6 @@
 // Run with: node test.js
 const G = require('./game.js');
+const T = require('./ai.js');
 let passed = 0;
 let failed = 0;
 
@@ -538,7 +539,7 @@ eq(G.MONSTERS.filter((m) => m.atk > 3000).length >= 1, true, 'pool contains mons
     const me = s.players[s.turn];
     const out = [];
     const subsets = (n, k) => (k === 0 ? [[]] : k === 1 ? [...Array(n).keys()].map((i) => [i]) : [...Array(n).keys()].flatMap((i) => [...Array(n).keys()].filter((j) => j > i).map((j) => [i, j])));
-    for (let h = 0; h < G.MAX_HAND_SLOTS; h++) {
+    for (let h = 0; h <= me.hand.length; h++) {
       for (const mode of ['atk', 'def', 'set']) for (let k = 0; k <= 2; k++) for (const tr of subsets(me.field.length, k)) out.push({ t: 'summon', h, mode, tr });
       out.push({ t: 'set', h });
     }
@@ -596,6 +597,45 @@ eq(G.MONSTERS.filter((m) => m.atk > 3000).length >= 1, true, 'pool contains mons
   const snap = G.snapshot(s);
   eq([snap.players[0].deck.length, snap.players[0].hand.length, snap.phase, snap.turnNo, snap.winner, snap.pending], [15, 5, 'main', 1, null, null], 'snapshot has the expected shape');
   eq(G.legalActions({ ...s, winner: 0 }), [], 'no legal actions after the game is over');
+}
+
+// Full engine legality and fixed model slots are independent.
+{
+  const s = setup();
+  const me = s.players[s.turn];
+  const tribute = G.MONSTERS.find((c) => c.name === 'Sun Titan');
+  const normal = G.MONSTERS.find((c) => c.name === 'Sprite');
+  me.hand = Array(G.MAX_HAND_SLOTS).fill(tribute).concat(normal, G.TRAPS[0]);
+  const legal = G.legalActions(s);
+  eq(legal.filter((act) => act.t === 'summon').map((act) => act.h), [12, 12, 12], 'engine lists summons beyond the model hand slots');
+  eq(legal.some((act) => act.t === 'set' && act.h === 13), true, 'engine lists trap sets beyond the model hand slots');
+  const mask = T.maskFor(s, null);
+  eq(mask.flatMap((v, i) => (v ? [i] : [])), [T.BATTLE, T.END], 'overflow hand actions do not alias other model actions');
+  eq(G.summon(s, 12, 'atk').ok, true, 'player can summon from beyond the model slots');
+  eq(G.setTrap(s, 12).ok, true, 'player can set a trap from beyond the model slots');
+}
+{
+  const s = setup();
+  s.players[s.turn].field = [mon(2000, 1000, 'atk')];
+  s.players[1 - s.turn].field = [mon(1000, 1000, 'atk', { protected: true }), mon(1000, 1500, 'atk')];
+  G.enterBattle(s);
+  eq(G.aiPlan(s), { t: 'attack', a: 0, d: 1 }, 'heuristic targets an unprotected monster');
+  s.players[1 - s.turn].field.pop();
+  eq(G.aiPlan(s), { t: 'end' }, 'heuristic ends battle when all targets are shielded');
+}
+{
+  const model = require('./ai/model.json');
+  T.load(model);
+  eq(T.loaded(), true, 'published trained model has valid tensors');
+  for (const weights of [[], [NaN, ...model.b1.slice(1)]]) {
+    let rejected = false;
+    try {
+      T.load({ ...model, b1: weights });
+    } catch (error) {
+      rejected = error.message.includes('b1');
+    }
+    eq(rejected, true, 'trained model rejects malformed weights');
+  }
 }
 
 // Deck setup

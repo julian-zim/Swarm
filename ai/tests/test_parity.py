@@ -21,7 +21,13 @@ def main():
     obs_n = sum(1 for g in traces['wrapper'] for r in g['steps'] if 'obs' in r)
     print(f'recorded in {time.time() - t0:.0f}s: {n_wrapper} wrapper games ({steps_w} decisions, {obs_n} observations compared), '
           f'{n_heuristic} heuristic games ({steps_h} actions)')
-    outcomes = {'wrapper_winners': sorted({g['winner'] for g in traces['wrapper']}, key=str), 'ends_by_lp': sum(1 for g in traces['heuristic'] if g['winner'] is not None)}
+    outcomes = {
+        'wrapper_winners': sorted({g['winner'] for g in traces['wrapper']}, key=str),
+        'heuristic_ends_by_lp': sum(
+            any(p['lp'] == 0 for p in g['steps'][-1]['snap']['players'])
+            for g in traces['heuristic'] if g['steps']
+        ),
+    }
     print('game outcomes seen:', outcomes)
 
     cov = {}
@@ -41,8 +47,6 @@ def main():
                 count('trap used in response')
             if a['t'] == 'attack' and a['d'] is None:
                 count('direct attack')
-        for r in g['steps']:
-            pass
     print('coverage (actions executed in the recorded games):', dict(sorted(cov.items())))
     must = ['summon', 'set', 'switch', 'flip', 'extra', 'battle', 'attack', 'respond', 'end', 'summon with tributes', 'summon face-down', 'trap used in response', 'direct attack']
     missing = [k for k in must if not cov.get(k)]
