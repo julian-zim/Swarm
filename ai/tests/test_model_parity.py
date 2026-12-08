@@ -1,5 +1,5 @@
 """Model inference parity: ai.js (browser) and numpy must give the same logits (1e-4) and the same greedy action.
-Run: .venv/bin/python -m ai.tests.test_model_parity
+Run `python -m ai.tests.test_model_parity` from the Swarm environment.
 The browser plays games where the trained network (seat A) faces random legal moves (seat B); at each decision of the
 network it records the observation, the legal mask, the logits and the chosen index. numpy recomputes logits and choice
 from ai/model.json and compares against the browser export in ai/model.js. Observation encoding is covered by test_parity.

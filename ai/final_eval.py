@@ -1,5 +1,8 @@
 """Final evaluation: greedy trained network vs the heuristic CPU and vs a random legal player, 1000 games each,
-500 per seat, fixed seeds (not used during training or checkpoint evals). Run: .venv/bin/python -m ai.final_eval"""
+500 per seat, with fixed seeds held out from training and checkpoint evaluation.
+
+Run `python -m ai.final_eval` from the Swarm environment.
+"""
 import json
 from concurrent.futures import ProcessPoolExecutor
 from multiprocessing import get_context

@@ -1,4 +1,6 @@
-"""Rules parity: the Python port must behave exactly like game.js. Run: .venv/bin/python -m ai.tests.test_parity
+"""Rules parity between the Python port and game.js.
+
+Run `python -m ai.tests.test_parity` from the Swarm environment.
 
 game.js plays recorded games in headless Firefox (random legal moves through the model's action space, and whole games of
 the JS heuristic CPU). Python replays every action and compares the full game state, the observation vector, the legal

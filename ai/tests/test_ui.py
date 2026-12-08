@@ -1,6 +1,6 @@
 """Headless Firefox checks for player controls and CPU confirmations.
 
-Run: .venv/bin/python -m ai.tests.test_ui
+Run `python -m ai.tests.test_ui` from the Swarm environment.
 """
 from selenium.webdriver.common.by import By
 from selenium.webdriver.common.keys import Keys

@@ -16,12 +16,12 @@ Consult [the design document](references/DesignDocument.md) before changing rule
 
 - Open `index.html` directly in a browser. The game has no build step or runtime dependencies.
 - Run `node test.js` for rules assertions and AI-vs-AI simulations. Give new assertions descriptive labels and cover rejected moves where relevant.
-- Create a local environment with `python3 -m venv .venv` and install the test dependencies with `.venv/bin/python -m pip install -r ai/requirements-test.txt`. Run `.venv/bin/python -m ai.tests.test_parity` for seeded replay, `.venv/bin/python -m ai.tests.test_model_parity` for inference, and `.venv/bin/python -m ai.tests.test_ui` for browser flows. Install Firefox and geckodriver locally and set `FIREFOX_BIN` and `GECKODRIVER` for custom paths.
+- Use the Swarm interpreter configured in PyCharm. On this workstation, activate it with `source ~/.venv/swarm/bin/activate`. Run `python -m ai.tests.test_parity` for seeded replay, `python -m ai.tests.test_model_parity` for inference, and `python -m ai.tests.test_ui` for browser flows. Test dependencies are listed in `ai/requirements-test.txt`. Install Firefox and geckodriver locally and set `FIREFOX_BIN` and `GECKODRIVER` for custom paths.
 - For UI changes, play a duel and check the CPU selector, Confirm flow, and trap prompts.
 
 ## Coding Style and Parity
 
-Use two-space indentation and `camelCase` in JavaScript, and four-space indentation and `snake_case` in Python. Mirror rules and policy changes across languages and keep hidden opponent cards out of AI observations. When updating trained weights, use `python -m ai.export <checkpoint>` from the project `.venv` to regenerate `ai/model.js` and `ai/model.json` together.
+Use two-space indentation and `camelCase` in JavaScript, and four-space indentation and `snake_case` in Python. Mirror rules and policy changes across languages and keep hidden opponent cards out of AI observations. Training and checkpoint export require PyTorch. From the Swarm environment, run `python -m ai.export <checkpoint>` to regenerate `ai/model.js` and `ai/model.json` together.
 
 ## Commits and Pull Requests
 

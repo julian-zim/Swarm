@@ -1,4 +1,6 @@
-"""PPO with action masking and self-play. Run: .venv/bin/python -m ai.train --minutes 30 --name my-run
+"""PPO with action masking and self-play.
+
+Run `python -m ai.train --minutes 30 --name my-run` from the Swarm environment.
 
 Learner: tanh MLP 252 -> 256 -> 256 with a policy head (107 actions, illegal ones masked) and a value head.
 Opponents: the heuristic CPU (50% of games) and earlier checkpoints of the network (the rest). Both seats are trained.

@@ -1,5 +1,5 @@
 """Export a checkpoint to ai/model.json and ai/model.js (the same data, loadable from file:// without fetch).
-Run: .venv/bin/python -m ai.export ai/runs/run1/best.pt
+Run `python -m ai.export ai/runs/run1/best.pt` from the Swarm environment.
 """
 import json
 import sys
