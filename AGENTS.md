@@ -10,13 +10,13 @@ Drain Duel is a single-page card game with a heuristic CPU and a trained reinfor
 
 ## Design Decisions
 
-Consult [the design document](references/DesignDocument.md) before changing rules or UI behavior. Apply the latest decision when sections conflict. If an unresolved design choice needs maintainer input, ask and append the question and confirmed answer to the latest section.
+Consult [the design document](references/DesignDocument.md) before changing rules or UI behavior. Historical decisions are in [the dated logs](references/logs/). If a design choice needs maintainer input, ask, record the confirmed answer in the day's log, and update the current design.
 
 ## Local Development and Testing
 
 - Open `index.html` directly in a browser. The game has no build step or runtime dependencies.
 - Run `node test.js` for rules assertions and AI-vs-AI simulations. Give new assertions descriptive labels and cover rejected moves where relevant.
-- Use a project-local `.venv` for Python dependencies. With NumPy, Selenium, Firefox, and geckodriver available, run `.venv/bin/python -m ai.tests.test_parity` for seeded replay and `.venv/bin/python -m ai.tests.test_model_parity` for inference. Set `FIREFOX_BIN` and `GECKODRIVER` if the default Snap paths differ.
+- Create a local environment with `python3 -m venv .venv` and install the test dependencies with `.venv/bin/python -m pip install -r ai/requirements-test.txt`. Run `.venv/bin/python -m ai.tests.test_parity` for seeded replay, `.venv/bin/python -m ai.tests.test_model_parity` for inference, and `.venv/bin/python -m ai.tests.test_ui` for browser flows. Install Firefox and geckodriver locally and set `FIREFOX_BIN` and `GECKODRIVER` for custom paths.
 - For UI changes, play a duel and check the CPU selector, Confirm flow, and trap prompts.
 
 ## Coding Style and Parity

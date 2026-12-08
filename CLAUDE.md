@@ -1,1 +1,1 @@
-Design decisions from interviews are recorded in references/DesignDocument.md. Consult it whenever something is unclear; if it does not cover the question, ask the user and append the question and answer to the latest section.
+Consult [the design document](references/DesignDocument.md) for current gameplay and UI decisions. Historical interviews and implementation notes are in [the dated logs](references/logs/). If a design choice needs user input, ask and record the confirmed answer in the day's log. Update the design document when the decision changes the current design.
